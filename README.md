@@ -20,7 +20,8 @@ a native Adaptive Card, so it works with current Teams webhooks.
 
 ## What it sends
 
-- Title with a ✅ / ⚠️ / ❌ status color
+- Title with a ✅ / ⚠️ / ❌ / ⏭️ status color (`skipped`, `timed_out`,
+  `action_required` and `startup_failure` get their own wording)
 - Facts: repository, branch (the real source branch on PR runs, not `N/merge`),
   workflow (run number + total duration), event, status, actor, date
 - Per-job breakdown: ✓/✗/» status, link and duration for every completed job
@@ -36,6 +37,23 @@ The commit/files/jobs sections are optional — omit `github-token` to skip them
 entirely (e.g. for notifications that aren't tied to a single commit). GitHub
 Enterprise Server is supported out of the box via `GITHUB_API_URL` /
 `GITHUB_SERVER_URL`.
+
+Cards are also built to survive real workflows:
+
+- **Long content is trimmed, never dropped silently.** A card above Teams'
+  ~24 KB payload budget sheds files first, then the commit message, then
+  successful jobs (failures go last) and says what was omitted.
+- **Untrusted text is escaped.** Commit messages, file names and job names go
+  through Markdown escaping, so a fork PR can't inject a clickable link into
+  your channel.
+- **API problems degrade gracefully.** A missing permission, a rate limit or an
+  expired token produces a `::warning::` and a smaller card instead of a failed
+  notification step.
+- **The webhook call is retried** (429/5xx honour `Retry-After`) and bounded by
+  a timeout, so a stuck endpoint can't hang the job.
+
+Requires `bash`, `curl` ≥ 7.71, `jq` and `python3` — all preinstalled on
+GitHub-hosted runners.
 
 ## Usage
 
